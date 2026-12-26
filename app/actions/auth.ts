@@ -1,14 +1,17 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { apiLogin, getUserProfile } from "@/lib/api";
+import { apiLogin } from "@/lib/api";
 import { clearSession, setSession } from "@/lib/auth";
+import type { Session } from "@/lib/types";
+
+const ADMIN_ROLES = new Set(["admin", "super_admin"]);
 
 export async function loginAction(
   _prevState: { error?: string },
   formData: FormData,
 ) {
-  const email    = formData.get("email") as string;
+  const email = formData.get("email") as string;
   const password = formData.get("password") as string;
 
   if (!email || !password) {
@@ -16,35 +19,30 @@ export async function loginAction(
   }
 
   try {
-    const token = await apiLogin(email, password);
-
-    if (!["admin", "super_admin"].includes(token.role)) {
-      return { error: "Access denied. Admin credentials required." };
+    const tokens = await apiLogin(email, password);
+    // The panel is for station administrators only. Customers, drivers and
+    // attendants have valid accounts but every admin endpoint would 403.
+    if (!ADMIN_ROLES.has(tokens.role)) {
+      return {
+        error: "This account does not have admin access. Use the FuelGuard mobile app instead.",
+      };
     }
-
-    // Fetch full name from /users/me immediately after login
-    let fullName = "Admin";
-    try {
-      const profile = await getUserProfile(token.access_token);
-      fullName = profile.full_name;
-    } catch {
-      // Non-fatal — fall back to derived name from email
-      fullName = email.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-    }
-
-    await setSession({
-      accessToken:  token.access_token,
-      refreshToken: token.refresh_token,
-      uid:          token.uid,
-      role:         token.role,
+    const session: Session = {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      uid: tokens.uid,
+      role: tokens.role,
       email,
-      fullName,
-    });
+      fullName: email.split("@")[0],
+    };
+    await setSession(session);
+    redirect("/");
   } catch (err) {
-    return { error: err instanceof Error ? err.message : "Login failed" };
+    // redirect() throws by design — let it propagate.
+    if (err && typeof err === "object" && "digest" in err) throw err;
+    const message = err instanceof Error ? err.message : "Login failed";
+    return { error: message };
   }
-
-  redirect("/");
 }
 
 export async function logoutAction() {

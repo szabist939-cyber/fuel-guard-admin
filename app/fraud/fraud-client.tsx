@@ -18,6 +18,8 @@ const STATUS_BADGE: Record<FraudStatus, string> = {
   investigating: "bg-[#FFFBEB] text-[#F59E0B]",
   escalated:     "bg-[#FFFBEB] text-[#F59E0B]",
   resolved:      "bg-[#F0FDF4] text-[#22C55E]",
+  reviewed:      "bg-[#EFF6FF] text-[#3B82F6]",
+  false_positive:"bg-[#F4F6F8] text-[#637381]",
 };
 
 // ── Detail Panel ──────────────────────────────────────────────────────────────

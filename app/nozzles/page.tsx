@@ -1,15 +1,17 @@
-import { getNozzles } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import { getNozzleMonitoring } from "@/lib/api";
+import { requireSessionOrRedirect } from "@/lib/auth";
 import { NozzlesClient } from "./nozzles-client";
+import type { NozzleMonitorItem } from "@/lib/api";
 
 // Nozzle status changes rapidly — no cache, always fresh on each request
 export default async function NozzlesPage() {
-  const session = await requireSession();
+  const session = await requireSessionOrRedirect();
 
-  let nozzles: Awaited<ReturnType<typeof getNozzles>> = [];
+  let nozzles: NozzleMonitorItem[] = [];
 
   try {
-    nozzles = await getNozzles(session.accessToken);
+    const data = await getNozzleMonitoring(session.accessToken);
+    nozzles = data.items;
   } catch {
     // Client component renders empty state
   }

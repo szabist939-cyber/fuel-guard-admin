@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiEscalateFraudAlert, apiResolveFraudAlert } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import { redirectIfAuthError, requireSession } from "@/lib/auth";
 
 export async function resolveAlertAction(alertId: string, notes = "Resolved via admin panel") {
   const session = await requireSession();
@@ -12,6 +12,7 @@ export async function resolveAlertAction(alertId: string, notes = "Resolved via 
     revalidatePath("/fraud");
     return { success: true };
   } catch (err) {
+    redirectIfAuthError(err instanceof Error ? err.message : undefined);
     return { error: err instanceof Error ? err.message : "Failed to resolve alert" };
   }
 }
@@ -24,6 +25,7 @@ export async function escalateAlertAction(alertId: string) {
     revalidatePath("/fraud");
     return { success: true };
   } catch (err) {
+    redirectIfAuthError(err instanceof Error ? err.message : undefined);
     return { error: err instanceof Error ? err.message : "Failed to escalate alert" };
   }
 }

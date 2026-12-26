@@ -1,9 +1,9 @@
 import { getFraudAlerts } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import { requireSessionOrRedirect } from "@/lib/auth";
 import { FraudClient } from "./fraud-client";
 
 export default async function FraudPage() {
-  const session = await requireSession();
+  const session = await requireSessionOrRedirect();
 
   let alerts: Awaited<ReturnType<typeof getFraudAlerts>>["items"] = [];
 

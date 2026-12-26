@@ -1,6 +1,6 @@
 // Contextual empty-state illustrations — one SVG per page type
 
-type Variant = "nozzles" | "fraud" | "employees" | "transactions" | "generic";
+type Variant = "nozzles" | "fraud" | "employees" | "transactions" | "flagging" | "generic";
 
 interface Props {
   variant?: Variant;
@@ -101,11 +101,22 @@ function GenericSVG() {
   );
 }
 
+function FlaggingSVG() {
+  return (
+    <svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect width="120" height="120" rx="24" fill="#F4F6F8" />
+      <path d="M48 30 H82 L76 42 L82 54 H48 Z" stroke="#C4CDD5" strokeWidth="2" fill="none" strokeLinejoin="round" />
+      <line x1="48" y1="30" x2="48" y2="92" stroke="#C4CDD5" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const DEFAULTS: Record<Variant, { title: string; subtitle: string }> = {
   nozzles:      { title: "No nozzles registered yet",     subtitle: "Connect your first IoT nozzle device to start monitoring" },
   fraud:        { title: "No fraud alerts",               subtitle: "All clear — no suspicious dispensing events detected" },
   employees:    { title: "No employees added yet",        subtitle: "Add your first employee to manage station operations" },
   transactions: { title: "No transactions found",         subtitle: "Transactions appear here once dispensing sessions are recorded" },
+  flagging:     { title: "Nothing flagged yet",           subtitle: "Repeat offenders appear here once flags cross the escalation threshold" },
   generic:      { title: "Nothing here yet",              subtitle: "Data will appear once activity is recorded" },
 };
 
@@ -114,6 +125,7 @@ const SVGS: Record<Variant, React.FC> = {
   fraud:        FraudSVG,
   employees:    EmployeesSVG,
   transactions: TransactionsSVG,
+  flagging:     FlaggingSVG,
   generic:      GenericSVG,
 };
 

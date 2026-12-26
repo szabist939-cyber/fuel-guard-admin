@@ -4,6 +4,8 @@ import { Bell, Search, LogOut, User, Settings, ChevronDown } from "lucide-react"
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NotificationDrawer } from "./notification-drawer";
+import { AlertToasts } from "./alert-toasts";
+import { useLiveAlerts } from "../hooks/use-live-alerts";
 import { SearchModal } from "./search-modal";
 import { LogoutModal } from "./logout-modal";
 
@@ -11,10 +13,17 @@ const PAGE_TITLES: Record<string, string> = {
   "/":                "Dashboard",
   "/nozzles":         "Live Nozzle Monitor",
   "/fraud":           "Fraud Alerts",
+  "/flagging":        "Flagging & Blacklisting",
+  "/complaints":      "Complaint Dashboard",
+  "/analytics":       "Business Analytics",
+  "/devices":         "IoT Devices",
   "/transactions":    "All Transactions",
   "/reports":         "Reports",
   "/employees":       "Employee Management",
-  "/settings":        "Station Settings",
+  "/settings":        "Fuel Prices",
+  "/prices":          "Fuel Prices",
+  "/stations":        "Stations, Nozzles & QR Codes",
+  "/users":           "Users & Roles",
   "/profile":         "Profile",
   "/account-settings":"Account Settings",
 };
@@ -44,6 +53,9 @@ export function TopBar({ user, openFraudCount }: Props) {
   const title    = PAGE_TITLES[pathname] ?? "Fuel Guard";
 
   const [notifOpen,  setNotifOpen]  = useState(false);
+  const live = useLiveAlerts();
+  // Until the first poll lands, fall back to the server-rendered open count.
+  const badgeCount = live.loading ? openFraudCount : live.unreadCount;
   const [searchOpen, setSearchOpen] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -101,9 +113,9 @@ export function TopBar({ user, openFraudCount }: Props) {
           aria-label="Notifications"
         >
           <Bell size={20} strokeWidth={1.5} />
-          {openFraudCount > 0 && (
+          {badgeCount > 0 && (
             <span className="absolute top-1 right-1 min-w-[16px] h-4 bg-[#EF4444] rounded-full flex items-center justify-center text-[10px] font-bold text-white px-0.5">
-              {openFraudCount > 99 ? "99+" : openFraudCount}
+              {badgeCount > 99 ? "99+" : badgeCount}
             </span>
           )}
         </button>
@@ -169,7 +181,16 @@ export function TopBar({ user, openFraudCount }: Props) {
         </div>
       </header>
 
-      <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
+      <NotificationDrawer
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        alerts={live.alerts}
+        loading={live.loading}
+        read={live.read}
+        onRead={live.markRead}
+        onReadAll={live.markAllRead}
+      />
+      <AlertToasts alerts={live.fresh} onDismiss={live.dismissFresh} />
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       {logoutOpen && <LogoutModal onClose={() => setLogoutOpen(false)} />}
     </>

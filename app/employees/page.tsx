@@ -1,11 +1,13 @@
-import { getEmployees } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import { getEmployeePerformance, getEmployees } from "@/lib/api";
+import { requireSessionOrRedirect } from "@/lib/auth";
 import { EmployeesClient } from "./employees-client";
+import type { EmployeePerformance } from "@/lib/types";
 
 export default async function EmployeesPage() {
-  const session = await requireSession();
+  const session = await requireSessionOrRedirect();
 
   let employees: Awaited<ReturnType<typeof getEmployees>>["items"] = [];
+  let performance: Record<string, EmployeePerformance> | undefined;
 
   try {
     // Fetch both active and inactive in parallel
@@ -21,5 +23,12 @@ export default async function EmployeesPage() {
     // Render empty state on error
   }
 
-  return <EmployeesClient initialEmployees={employees} />;
+  try {
+    const perf = await getEmployeePerformance(session.accessToken, "monthly");
+    performance = perf.employees;
+  } catch {
+    // Performance section is optional
+  }
+
+  return <EmployeesClient initialEmployees={employees} performance={performance} />;
 }

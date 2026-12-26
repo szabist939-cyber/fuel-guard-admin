@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
 import { X, ShieldAlert, CheckCircle, AlertTriangle, Activity } from "lucide-react";
-import type { FraudAlert, FraudSeverity } from "@/lib/types";
+import type { FraudSeverity } from "@/lib/types";
+import type { LiveAlert } from "../hooks/use-live-alerts";
 
 const SEVERITY_ICON: Record<FraudSeverity, { icon: typeof ShieldAlert; color: string; bg: string }> = {
   low:      { icon: AlertTriangle, color: "#F59E0B", bg: "#FFFBEB" },
@@ -27,39 +27,16 @@ function relativeTime(iso: string): string {
 interface Props {
   open: boolean;
   onClose: () => void;
+  alerts: LiveAlert[];
+  loading: boolean;
+  read: Set<string>;
+  onRead: (id: string) => void;
+  onReadAll: () => void;
 }
 
-export function NotificationDrawer({ open, onClose }: Props) {
-  const [alerts,  setAlerts]  = useState<FraudAlert[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [read,    setRead]    = useState<Set<string>>(new Set());
-
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/v1/fraud/alerts?limit=20`,
-        { credentials: "include" }
-      );
-      if (res.ok) {
-        const data: { items: FraudAlert[] } = await res.json();
-        setAlerts(data.items ?? []);
-      }
-    } catch {
-      // retain last state
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Fetch when drawer opens
-  useEffect(() => {
-    if (open) fetchAlerts();
-  }, [open, fetchAlerts]);
-
-  const unreadCount = alerts.filter((a) => !read.has(a.id)).length;
-
-  const markAllRead = () => setRead(new Set(alerts.map((a) => a.id)));
+export function NotificationDrawer({ open, onClose, alerts, loading, read, onRead, onReadAll }: Props) {
+  const unreadCount = alerts.filter((a) => !read.has(a.id) && a.status !== "resolved").length;
+  const markAllRead = onReadAll;
 
   return (
     <>
@@ -125,16 +102,16 @@ export function NotificationDrawer({ open, onClose }: Props) {
                 <CheckCircle size={24} color="#22C55E" strokeWidth={1.5} />
               </div>
               <p className="text-[14px] font-semibold text-[#1C2536]">All clear</p>
-              <p className="text-[13px] text-[#919EAB]">No fraud alerts at this time</p>
+              <p className="text-[13px] text-[#919EAB]">No fraud or tamper alerts at this time</p>
             </div>
           ) : (
             alerts.map((alert) => {
-              const cfg    = SEVERITY_ICON[alert.severity];
+              const cfg    = SEVERITY_ICON[alert.severity] ?? SEVERITY_ICON.medium;
               const isRead = read.has(alert.id);
               return (
                 <div
                   key={alert.id}
-                  onClick={() => setRead((prev) => new Set([...prev, alert.id]))}
+                  onClick={() => onRead(alert.id)}
                   className={`flex gap-3 px-5 py-4 border-b border-[#E5E7EB] last:border-0 cursor-pointer hover:bg-[#F4F6F8] transition-colors ${
                     !isRead ? "bg-[#FAFBFF]" : ""
                   }`}

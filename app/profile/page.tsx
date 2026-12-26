@@ -1,9 +1,9 @@
-import { requireSession } from "@/lib/auth";
+import { requireSessionOrRedirect } from "@/lib/auth";
 import { getUserProfile } from "@/lib/api";
 import { ProfileClient } from "./profile-client";
 
 export default async function ProfilePage() {
-  const session = await requireSession();
+  const session = await requireSessionOrRedirect();
 
   let profile = {
     full_name: session.fullName,
@@ -26,5 +26,5 @@ export default async function ProfilePage() {
     // use session fallback
   }
 
-  return <ProfileClient profile={profile} accessToken={session.accessToken} />;
+  return <ProfileClient profile={profile} />;
 }

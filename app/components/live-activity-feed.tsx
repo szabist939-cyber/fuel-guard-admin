@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { usePolledData } from "../hooks/use-polled-data";
 import type { Transaction } from "@/lib/types";
 
 type EventStatus = "completed" | "flagged" | "pending" | "cancelled";
@@ -25,34 +25,13 @@ function fmtPKR(n: number): string {
 }
 
 export function LiveActivityFeed() {
-  const [events,     setEvents]     = useState<Transaction[]>([]);
-  const [loading,    setLoading]    = useState(true);
-  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
-
-  const fetchLatest = useCallback(async () => {
-    try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/v1/transactions?limit=8`,
-        { credentials: "include" }
-      );
-      if (res.ok) {
-        const data: { items: Transaction[]; total: number } = await res.json();
-        setEvents(data.items ?? []);
-        setLastUpdate(new Date());
-      }
-    } catch {
-      // silently retain last known state
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Initial fetch + polling
-  useEffect(() => {
-    fetchLatest();
-    const id = setInterval(fetchLatest, POLL_MS);
-    return () => clearInterval(id);
-  }, [fetchLatest]);
+  const { data, lastUpdated: lastUpdate } = usePolledData<{ items: Transaction[] }>(
+    "/transactions?limit=8",
+    POLL_MS,
+    (raw) => raw as { items: Transaction[] }
+  );
+  const events = data?.items ?? [];
+  const loading = data === null;
 
   return (
     <div className="bg-white rounded-xl" style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)" }}>

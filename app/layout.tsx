@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import "./globals.css";
 import { ShellWrapper } from "./components/shell-wrapper";
 import { getSession } from "@/lib/auth";
-import { getFraudAlerts } from "@/lib/api";
+import { getBlacklist, getFraudAlerts } from "@/lib/api";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: "Fuel Guard — IoT-Based Fuel Dispenser Admin Panel",
 };
 
-// ── Async shell — fetches session + fraud count inside a Suspense boundary ────
+// ── Async shell — fetches session + badge counts inside a Suspense boundary ───
 // Wrapping in Suspense prevents Next.js 16 from blocking static prerender of
 // special routes (/_not-found) on this dynamic, cookie-based data access.
 
@@ -34,12 +34,22 @@ async function DynamicShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  let blacklistCount = 0;
+  if (session) {
+    try {
+      const entries = await getBlacklist(session.accessToken, { status: "active" });
+      blacklistCount = entries.length;
+    } catch {
+      // not critical — badge stays 0
+    }
+  }
+
   const user = session
     ? { name: session.fullName, email: session.email, uid: session.uid }
     : null;
 
   return (
-    <ShellWrapper user={user} openFraudCount={openFraudCount}>
+    <ShellWrapper user={user} openFraudCount={openFraudCount} blacklistCount={blacklistCount}>
       {children}
     </ShellWrapper>
   );
@@ -56,7 +66,7 @@ export default function RootLayout({
         {/* ShellWrapper fallback renders with no user data while DynamicShell resolves */}
         <Suspense
           fallback={
-            <ShellWrapper user={null} openFraudCount={0}>
+            <ShellWrapper user={null} openFraudCount={0} blacklistCount={0}>
               {children}
             </ShellWrapper>
           }

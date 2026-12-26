@@ -14,9 +14,10 @@ interface Props {
   children: React.ReactNode;
   user: ShellUser | null;
   openFraudCount: number;
+  blacklistCount: number;
 }
 
-export function ShellWrapper({ children, user, openFraudCount }: Props) {
+export function ShellWrapper({ children, user, openFraudCount, blacklistCount }: Props) {
   const pathname = usePathname();
 
   if (pathname === "/signin") {
@@ -25,7 +26,7 @@ export function ShellWrapper({ children, user, openFraudCount }: Props) {
 
   return (
     <>
-      <Sidebar openFraudCount={openFraudCount} />
+      <Sidebar openFraudCount={openFraudCount} blacklistCount={blacklistCount} />
       <div className="flex flex-col flex-1 min-w-0">
         <TopBar user={user} openFraudCount={openFraudCount} />
         <main className="flex-1 overflow-y-auto">

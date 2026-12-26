@@ -5,7 +5,8 @@ import { UserPlus } from "lucide-react";
 import { PageHeader } from "../components/page-header";
 import { EmptyState } from "../components/empty-state";
 import { addEmployeeAction, updateEmployeeAction } from "@/app/actions/employees";
-import type { Employee } from "@/lib/types";
+import type { Employee, EmployeePerformance } from "@/lib/types";
+import { EmployeePerformanceTable } from "./employee-performance";
 
 // ── Add Employee Modal ────────────────────────────────────────────────────────
 
@@ -159,7 +160,13 @@ function EmployeeDetailPanel({
 
 // ── Main Client Component ─────────────────────────────────────────────────────
 
-export function EmployeesClient({ initialEmployees }: { initialEmployees: Employee[] }) {
+export function EmployeesClient({
+  initialEmployees,
+  performance,
+}: {
+  initialEmployees: Employee[];
+  performance?: Record<string, EmployeePerformance>;
+}) {
   const [employees, setEmployees] = useState<Employee[]>(initialEmployees);
   const [selected, setSelected]   = useState<Employee | null>(null);
   const [showAdd,  setShowAdd]    = useState(false);
@@ -209,6 +216,11 @@ export function EmployeesClient({ initialEmployees }: { initialEmployees: Employ
             </div>
           ))}
         </div>
+
+        {/* Performance this month */}
+        {performance && (
+          <EmployeePerformanceTable performance={performance} employees={employees} />
+        )}
 
         {/* Table */}
         <div

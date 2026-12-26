@@ -4,35 +4,47 @@ import {
   LayoutDashboard,
   Radio,
   ShieldAlert,
-  ArrowLeftRight,
+  Flag,
   BarChart3,
+  MessageSquareText,
+  Cpu,
+  ArrowLeftRight,
   Users,
   Settings,
   Fuel,
   User,
   ChevronLeft,
+  MapPin,
+  Banknote,
+  UserCog,
 } from "lucide-react";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 
 interface Props {
   openFraudCount: number;
+  blacklistCount: number;
 }
 
-export function Sidebar({ openFraudCount }: Props) {
+export function Sidebar({ openFraudCount, blacklistCount }: Props) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
 
   const NAV_GROUPS = [
     {
       label: "OVERVIEW",
-      items: [{ label: "Dashboard", icon: LayoutDashboard, href: "/" }],
+      items: [
+        { label: "Dashboard", icon: LayoutDashboard, href: "/" },
+        { label: "Business Analytics", icon: BarChart3, href: "/analytics" },
+      ],
     },
     {
       label: "MONITORING",
       items: [
         { label: "Live Nozzle Monitor", icon: Radio, href: "/nozzles" },
         { label: "Fraud Alerts", icon: ShieldAlert, href: "/fraud", badge: openFraudCount > 0 ? openFraudCount : null },
+        { label: "Flagging & Blacklist", icon: Flag, href: "/flagging", badge: blacklistCount > 0 ? blacklistCount : null },
+        { label: "IoT Devices", icon: Cpu, href: "/devices" },
       ],
     },
     {
@@ -45,8 +57,11 @@ export function Sidebar({ openFraudCount }: Props) {
     {
       label: "OPERATIONS",
       items: [
+        { label: "Stations & QR Codes", icon: MapPin, href: "/stations" },
+        { label: "Fuel Prices", icon: Banknote, href: "/prices" },
         { label: "Employee Management", icon: Users, href: "/employees" },
-        { label: "Station Settings", icon: Settings, href: "/settings" },
+        { label: "Users & Roles", icon: UserCog, href: "/users" },
+        { label: "Complaints", icon: MessageSquareText, href: "/complaints" },
       ],
     },
     {

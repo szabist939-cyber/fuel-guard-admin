@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import type { Session } from "./types";
 
 const COOKIE_ACCESS    = "fg_access";
@@ -68,4 +69,51 @@ export async function requireSession(): Promise<Session> {
   const session = await getSession();
   if (!session) throw new Error("UNAUTHENTICATED");
   return session;
+}
+
+// ── Session expiry handling ──────────────────────────────────────────────────
+// The backend issues 1-hour access tokens. Three layers react to expiry:
+//   1. proxy.ts      — decodes the exp claim before any page renders
+//   2. pages         — requireSessionOrRedirect() as the render-time gate
+//   3. 401 handlers  — any unauthorized backend answer logs the user out
+
+function decodeJwtPayload(token: string): { exp?: number } | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const payload = Buffer.from(parts[1], "base64url").toString("utf8");
+    return JSON.parse(payload);
+  } catch {
+    return null;
+  }
+}
+
+export function isTokenExpired(token: string): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload?.exp) return true; // malformed or opaque token: treat as expired
+  // 30 second skew so a token on its last breath is already treated as gone.
+  return payload.exp * 1000 <= Date.now() + 30_000;
+}
+
+/**
+ * Render-time session gate for server components. Redirects to the sign-in
+ * page instead of throwing, so a typed deep link or an expired session always
+ * lands on a clean login — never on an error boundary.
+ */
+export async function requireSessionOrRedirect(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect("/signin");
+  if (isTokenExpired(session.accessToken)) redirect("/signin?expired=1");
+  return session;
+}
+
+/** True when an action failure is really an expired/invalid session. */
+export function isAuthError(message: string | undefined | null): boolean {
+  if (!message) return false;
+  return /401|unauthenticated|session expired|invalid or expired/i.test(message);
+}
+
+/** In server actions: an auth failure must never surface as a form error. */
+export function redirectIfAuthError(message: string | undefined | null): void {
+  if (isAuthError(message)) redirect("/signin?expired=1");
 }

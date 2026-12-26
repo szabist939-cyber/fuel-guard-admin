@@ -5,8 +5,13 @@ import { KPICard } from "./components/kpi-card";
 import { TransactionChart } from "./components/transaction-chart";
 import { FraudDonutChart } from "./components/fraud-donut-chart";
 import { LiveActivityFeed } from "./components/live-activity-feed";
-import { getDashboardOverview, getChartFraud } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import {
+  getCacheStats,
+  getChartFraud,
+  getChartTransactions,
+  getDashboardOverview,
+} from "@/lib/api";
+import { requireSessionOrRedirect } from "@/lib/auth";
 import type { DashboardOverview } from "@/lib/types";
 
 // ── KPI skeleton ──────────────────────────────────────────────────────────────
@@ -96,25 +101,45 @@ async function DashboardKPIs({ token }: { token: string }) {
 
 // ── Charts Server Component ───────────────────────────────────────────────────
 
+function toChartPoints(
+  data: Record<string, { count: number; revenue: number; litres: number }>
+) {
+  return Object.entries(data)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, v]) => ({
+      day: new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
+        day: "numeric", month: "short",
+      }),
+      transactions: v.count,
+    }));
+}
+
 async function DashboardCharts({ token }: { token: string }) {
   "use cache";
   cacheLife("minutes");
 
   let fraudTotal = 0;
   let txnTotal   = 0;
+  let data7d: { day: string; transactions: number }[] = [];
+  let data30d: { day: string; transactions: number }[] = [];
 
-  try {
-    const fraudData = await getChartFraud(token, "weekly");
-    fraudTotal = Object.values(fraudData.by_type).reduce((s, n) => s + n, 0);
+  const [fraudRes, txnWeek, txnMonth] = await Promise.allSettled([
+    getChartFraud(token, "weekly"),
+    getChartTransactions(token, "weekly"),
+    getChartTransactions(token, "monthly"),
+  ]);
+
+  if (fraudRes.status === "fulfilled") {
+    fraudTotal = Object.values(fraudRes.value.by_type).reduce((s, n) => s + n, 0);
     txnTotal   = fraudTotal > 0 ? Math.round(fraudTotal / 0.06) : 0;
-  } catch {
-    // no data yet — zeroes render fine
   }
+  if (txnWeek.status === "fulfilled")  data7d  = toChartPoints(txnWeek.value.data);
+  if (txnMonth.status === "fulfilled") data30d = toChartPoints(txnMonth.value.data);
 
   return (
     <div className="grid grid-cols-12 gap-6">
       <div className="col-span-8" style={{ minWidth: 0 }}>
-        <TransactionChart />
+        <TransactionChart data7d={data7d} data30d={data30d} />
       </div>
       <div className="col-span-4" style={{ minWidth: 0 }}>
         <FraudDonutChart
@@ -126,10 +151,49 @@ async function DashboardCharts({ token }: { token: string }) {
   );
 }
 
+// ── Cache stats — visibility into the server-side memoization layer ──────────
+
+async function CacheStatsCard({ token }: { token: string }) {
+  "use cache";
+  cacheLife("minutes");
+
+  let stats: Awaited<ReturnType<typeof getCacheStats>> | null = null;
+  try {
+    stats = await getCacheStats(token);
+  } catch {
+    return null; // observability is optional — never break the dashboard
+  }
+
+  const hitPct = Math.round((stats.hit_rate ?? 0) * 100);
+
+  return (
+    <div
+      className="bg-white rounded-xl px-6 py-4 flex items-center gap-8 flex-wrap"
+      style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04)" }}
+    >
+      <div className="flex items-center gap-2">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+        <span className="text-[13px] font-semibold text-[#1C2536]">Server cache active</span>
+      </div>
+      {[
+        { label: "Hit rate", value: `${hitPct}%` },
+        { label: "Entries", value: String(stats.entries ?? 0) },
+        { label: "Served from cache", value: String(stats.hits ?? 0) },
+        { label: "Backend queries saved", value: String(stats.hits ?? 0) },
+      ].map((s) => (
+        <div key={s.label} className="flex items-baseline gap-1.5">
+          <span className="text-[16px] font-bold text-[#00B4A6] tabular-nums">{s.value}</span>
+          <span className="text-[12px] text-[#919EAB] uppercase tracking-[0.4px] font-medium">{s.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Page (Server Component) ───────────────────────────────────────────────────
 
 export default async function DashboardPage() {
-  const session = await requireSession();
+  const session = await requireSessionOrRedirect();
 
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-GB", {
@@ -164,6 +228,15 @@ export default async function DashboardPage() {
         }
       >
         <DashboardCharts token={session.accessToken} />
+      </Suspense>
+
+      {/* Server cache — the memoization layer behind every read */}
+      <Suspense
+        fallback={
+          <div className="bg-white rounded-xl h-20 animate-pulse" style={{ boxShadow: "0 1px 3px rgba(0,0,0,0.08)" }} />
+        }
+      >
+        <CacheStatsCard token={session.accessToken} />
       </Suspense>
 
       {/* Live feed — always fresh, streams in at request time */}

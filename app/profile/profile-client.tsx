@@ -13,8 +13,7 @@ interface ProfileData {
 }
 
 interface Props {
-  profile:     ProfileData;
-  accessToken: string;
+  profile: ProfileData;
 }
 
 function getInitials(name: string): string {
@@ -26,7 +25,7 @@ function getInitials(name: string): string {
     .toUpperCase() || "AD";
 }
 
-export function ProfileClient({ profile, accessToken }: Props) {
+export function ProfileClient({ profile }: Props) {
   const [form, setForm] = useState({
     full_name: profile.full_name,
     phone:     profile.phone ?? "",
@@ -38,20 +37,16 @@ export function ProfileClient({ profile, accessToken }: Props) {
   const handleSave = () => {
     startTransition(async () => {
       try {
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/v1/users/me`,
-          {
-            method: "PUT",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              full_name: form.full_name || undefined,
-              phone:     form.phone    || undefined,
-            }),
-          }
-        );
+        // Same-origin proxy: the session cookie is attached server-side, so the
+        // deployed panel needs no CORS entry on the backend.
+        const res = await fetch("/api/backend/users/me", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            full_name: form.full_name || undefined,
+            phone:     form.phone    || undefined,
+          }),
+        });
         if (res.ok) {
           setEditing(false);
           setStatus("saved");

@@ -1,11 +1,23 @@
 "use client";
 
 import { useActionState } from "react";
+import { Suspense } from "react";
 import { Eye, EyeOff, Fuel, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { loginAction } from "@/app/actions/auth";
 
 const initialState = { error: undefined as string | undefined };
+
+function ExpiredNotice() {
+  const params = useSearchParams();
+  if (params.get("expired") !== "1") return null;
+  return (
+    <div className="mb-6 px-4 py-3 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-[13px] text-[#B45309] font-medium">
+      Your session has expired. Sign in again to continue.
+    </div>
+  );
+}
 
 export default function SignInPage() {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
@@ -57,6 +69,10 @@ export default function SignInPage() {
           <h1 className="text-[24px] font-bold text-[#1C2536] tracking-[-0.3px]">Sign in</h1>
           <p className="text-[14px] text-[#637381] mt-1">Admin access only. Enter your credentials.</p>
 
+          <Suspense fallback={null}>
+            <ExpiredNotice />
+          </Suspense>
+
           <form action={formAction} className="flex flex-col gap-4 mt-8">
             {/* Global error */}
             {state?.error && (
@@ -74,7 +90,7 @@ export default function SignInPage() {
                 name="email"
                 type="email"
                 required
-                placeholder="admin@fuelguard.io"
+                placeholder="admin@fuelguard.pk"
                 className="w-full border border-[#E5E7EB] rounded-lg px-3 py-2.5 text-[14px] text-[#1C2536] placeholder:text-[#919EAB] focus:outline-none focus:ring-2 focus:ring-[#00B4A6] transition-colors"
               />
             </div>

@@ -1,11 +1,27 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { usePolledData } from "../hooks/use-polled-data";
 import { PageHeader } from "../components/page-header";
 import { NozzleCard } from "../components/nozzle-card";
 import { EmptyState } from "../components/empty-state";
-import type { Nozzle } from "@/lib/types";
+
+// Shape returned by GET /admin/nozzle-monitoring (backend vocabulary:
+// idle | dispensing | offline | tampered — the mock layer says active).
+interface NozzleMonitorItem {
+  id: string;
+  nozzle_id?: string;
+  station_id: string;
+  status: string;
+  fuel_type: string;
+  current_flow_rate: number | null;
+  litres_today: number;
+  transactions_today: number;
+  revenue_today_pkr: number;
+  last_seen: string | null;
+  tamper_detected?: boolean;
+}
 
 type Filter = "all" | "live" | "idle" | "flagged";
 
@@ -16,63 +32,53 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "flagged", label: "Flagged" },
 ];
 
-// Map API nozzle status to the shape NozzleCard expects
-function toCardProps(n: Nozzle) {
-  const cardStatus =
-    n.status === "active"   ? "live"     :
-    n.status === "tampered" ? "tampered" :
-    n.status === "offline"  ? "idle"     : "idle";
-
-  return {
-    id:       n.nozzle_id || n.id.slice(0, 5),
-    status:   cardStatus as "live" | "idle" | "tampered",
-    litres:   0,
-    pkr:      0,
-    s1:       0,
-    s2:       0,
-    customer: n.status === "active" ? "Active Session" : undefined,
-  };
+function cardStatus(status: string): "live" | "idle" | "tampered" {
+  if (status === "tampered") return "tampered";
+  if (status === "dispensing" || status === "active") return "live";
+  return "idle";
 }
 
-const POLL_INTERVAL = 15_000; // refresh nozzle list every 15 s
+const POLL_INTERVAL = 10_000;
 
-export function NozzlesClient({ initialNozzles }: { initialNozzles: Nozzle[] }) {
-  const [nozzles,     setNozzles]     = useState<Nozzle[]>(initialNozzles);
-  const [filter,      setFilter]      = useState<Filter>("all");
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [refreshing,  setRefreshing]  = useState(false);
+export function NozzlesClient({ initialNozzles }: { initialNozzles: NozzleMonitorItem[] }) {
+  const [filter,  setFilter] = useState<Filter>("all");
+  const [station, setStation] = useState<string>("all");
 
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    try {
-      const res  = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/nozzles`, {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data: Nozzle[] = await res.json();
-        setNozzles(data);
-        setLastUpdated(new Date());
-      }
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+  const { data, lastUpdated, refreshing, refresh } = usePolledData<{
+    total: number;
+    items: NozzleMonitorItem[];
+  }>(
+    "/admin/nozzle-monitoring?limit=500",
+    POLL_INTERVAL,
+    (raw) => raw as { total: number; items: NozzleMonitorItem[] }
+  );
+  const nozzles = data?.items ?? initialNozzles;
 
-  // Poll every 15 seconds to keep nozzle status current
-  useEffect(() => {
-    const id = setInterval(refresh, POLL_INTERVAL);
-    return () => clearInterval(id);
-  }, [refresh]);
+  const stations = useMemo(
+    () => Array.from(new Set(nozzles.map((n) => n.station_id).filter(Boolean))),
+    [nozzles]
+  );
 
-  const cardList = nozzles.map(toCardProps);
+  const filtered = nozzles
+    .filter((n) => station === "all" || n.station_id === station)
+    .filter((n) => {
+      const s = cardStatus(n.status);
+      if (filter === "all")     return true;
+      if (filter === "live")    return s === "live";
+      if (filter === "idle")    return s === "idle";
+      if (filter === "flagged") return s === "tampered";
+      return true;
+    });
 
-  const filtered = cardList.filter((n) => {
-    if (filter === "all")     return true;
-    if (filter === "live")    return n.status === "live";
-    if (filter === "idle")    return n.status === "idle";
-    if (filter === "flagged") return n.status === "tampered";
-    return true;
-  });
+  // Network totals across everything currently visible
+  const totals = useMemo(
+    () => ({
+      litres: filtered.reduce((sum, n) => sum + (n.litres_today ?? 0), 0),
+      revenue: filtered.reduce((sum, n) => sum + (n.revenue_today_pkr ?? 0), 0),
+      live: filtered.filter((n) => cardStatus(n.status) === "live").length,
+    }),
+    [filtered]
+  );
 
   const fmtTime = (d: Date) =>
     d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -89,7 +95,7 @@ export function NozzlesClient({ initialNozzles }: { initialNozzles: Nozzle[] }) 
           {/* Last updated + manual refresh */}
           <div className="flex items-center gap-2 text-[12px] text-[#919EAB]">
             <span className={`w-1.5 h-1.5 rounded-full ${refreshing ? "bg-[#F59E0B]" : "bg-[#22C55E]"} animate-pulse`} />
-            Updated {fmtTime(lastUpdated)}
+            Updated {lastUpdated ? fmtTime(lastUpdated) : "…"}
           </div>
           <button
             onClick={refresh}
@@ -99,6 +105,20 @@ export function NozzlesClient({ initialNozzles }: { initialNozzles: Nozzle[] }) 
             <RefreshCw size={13} strokeWidth={1.5} className={refreshing ? "animate-spin" : ""} />
             Refresh
           </button>
+
+          {/* Station filter */}
+          {stations.length > 1 && (
+            <select
+              value={station}
+              onChange={(e) => setStation(e.target.value)}
+              className="border border-[#E5E7EB] rounded-lg px-3 py-1.5 bg-white text-[13px] text-[#1C2536] outline-none focus:ring-2 focus:ring-[#00B4A6]"
+            >
+              <option value="all">All stations</option>
+              {stations.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          )}
 
           {/* Filter tabs */}
           <div className="flex gap-1 p-1 bg-[#F4F6F8] rounded-lg">
@@ -119,6 +139,20 @@ export function NozzlesClient({ initialNozzles }: { initialNozzles: Nozzle[] }) 
         </div>
       </div>
 
+      {/* Network summary strip */}
+      <div className="flex gap-3">
+        {[
+          { label: "Live now",   value: String(totals.live),  style: "bg-[#F0FDF4] text-[#22C55E]" },
+          { label: "Litres today",    value: `${totals.litres.toFixed(1)} L`,     style: "bg-[#F4F6F8] text-[#1C2536]" },
+          { label: "Revenue today",   value: `PKR ${totals.revenue.toLocaleString()}`, style: "bg-[#F4F6F8] text-[#1C2536]" },
+        ].map((c) => (
+          <div key={c.label} className={`flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold ${c.style}`}>
+            <span>{c.value}</span>
+            <span className="font-medium opacity-70">{c.label}</span>
+          </div>
+        ))}
+      </div>
+
       {filtered.length === 0 ? (
         nozzles.length === 0
           ? <EmptyState variant="nozzles" />
@@ -131,7 +165,18 @@ export function NozzlesClient({ initialNozzles }: { initialNozzles: Nozzle[] }) 
       ) : (
         <div className="grid grid-cols-3 gap-6">
           {filtered.map((n) => (
-            <NozzleCard key={n.id} {...n} />
+            <NozzleCard
+              key={n.id}
+              id={n.nozzle_id || n.id.slice(0, 5)}
+              status={cardStatus(n.status)}
+              litres={n.litres_today ?? 0}
+              pkr={n.revenue_today_pkr ?? 0}
+              flowRate={n.current_flow_rate ?? null}
+              transactions={n.transactions_today ?? 0}
+              fuelType={n.fuel_type ?? "petrol"}
+              stationId={n.station_id}
+              lastSeen={n.last_seen ?? undefined}
+            />
           ))}
         </div>
       )}

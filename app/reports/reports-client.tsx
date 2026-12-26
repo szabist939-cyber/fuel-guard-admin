@@ -3,6 +3,7 @@
 import { useState, useTransition, useCallback } from "react";
 import { FileText, Sheet, FileDown } from "lucide-react";
 import { PageHeader } from "../components/page-header";
+import { useExport } from "@/app/hooks/use-export";
 import { TransactionChart, type ChartPoint } from "../components/transaction-chart";
 import { FraudDonutChart } from "../components/fraud-donut-chart";
 import type { NozzlePerf } from "@/lib/types";
@@ -73,6 +74,9 @@ export function ReportsClient({ initial }: { initial: InitialData }) {
       : "0%",
   }));
 
+  const EXPORT_COLS = ["nozzle", "transactions", "litres", "revenue", "fraudRate"];
+  const { exportCSV, exportExcel, exportPDF } = useExport("nozzle-performance", nozzleRows, EXPORT_COLS);
+
   return (
     <div className="flex flex-col gap-8">
       <div className="flex items-end justify-between">
@@ -83,6 +87,11 @@ export function ReportsClient({ initial }: { initial: InitialData }) {
             return (
               <button
                 key={label}
+                onClick={() => {
+                  if (label === "PDF")   void exportPDF();
+                  if (label === "Excel") void exportExcel();
+                  if (label === "CSV")   exportCSV();
+                }}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#E5E7EB] text-[13px] font-medium text-[#637381] hover:border-[#00B4A6] hover:text-[#00B4A6] transition-colors bg-white"
               >
                 <Icon size={15} strokeWidth={1.5} />

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { apiAddEmployee, apiUpdateEmployee } from "@/lib/api";
-import { requireSession } from "@/lib/auth";
+import { redirectIfAuthError, requireSession } from "@/lib/auth";
 
 export async function addEmployeeAction(formData: FormData) {
   const session = await requireSession();
@@ -23,6 +23,7 @@ export async function addEmployeeAction(formData: FormData) {
     revalidatePath("/employees");
     return { success: true };
   } catch (err) {
+    redirectIfAuthError(err instanceof Error ? err.message : undefined);
     return { error: err instanceof Error ? err.message : "Failed to add employee" };
   }
 }
@@ -38,6 +39,7 @@ export async function updateEmployeeAction(
     revalidatePath("/employees");
     return { success: true };
   } catch (err) {
+    redirectIfAuthError(err instanceof Error ? err.message : undefined);
     return { error: err instanceof Error ? err.message : "Failed to update employee" };
   }
 }
