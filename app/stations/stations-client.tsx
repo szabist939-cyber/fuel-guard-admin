@@ -57,6 +57,8 @@ interface Nozzle {
   tamper_detected: boolean;
   assigned_employee_id?: string | null;
   max_flow_rate: number;
+  flow_meter_scale?: number;
+  dispenser_scale?: number;
   last_seen?: string | null;
 }
 
@@ -229,7 +231,24 @@ function NozzleForm({ station, initial, employees, onSaved, onClose }: {
     max_flow_rate: String(initial?.max_flow_rate ?? 60),
     assigned_employee_id: initial?.assigned_employee_id ?? "",
     status: initial?.status ?? "idle",
+    flow_meter_scale: String(initial?.flow_meter_scale ?? 1),
+    dispenser_scale: String(initial?.dispenser_scale ?? 1),
   });
+  // Test pour helper: what the app showed vs. what was really poured.
+  const [pour, setPour] = useState({ shown: "", actual: "" });
+  const pourScale = (current: string) => {
+    const shown = Number(pour.shown), actual = Number(pour.actual), cur = Number(current) || 1;
+    if (!(shown > 0) || !(actual > 0)) return null;
+    // The shown value already includes the current scale, so adjust relative to it.
+    return Number((cur * (actual / shown)).toPrecision(6));
+  };
+  const applyPour = (k: "flow_meter_scale" | "dispenser_scale") => {
+    const next = pourScale(form[k]);
+    if (next === null) return setError("Enter the litres the app showed and the litres actually poured");
+    if (next > 1000) return setError("That ratio is out of range; check the two numbers");
+    setError(null);
+    set(k, String(next));
+  };
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -245,6 +264,8 @@ function NozzleForm({ station, initial, employees, onSaved, onClose }: {
         fuel_type: form.fuel_type,
         max_flow_rate: Number(form.max_flow_rate) || 60,
         assigned_employee_id: form.assigned_employee_id || null,
+        flow_meter_scale: Number(form.flow_meter_scale) || 1,
+        dispenser_scale: Number(form.dispenser_scale) || 1,
       };
       if (initial) {
         await backend(`/nozzles/${initial.id}`, "PUT", { ...common, status: form.status });
@@ -288,6 +309,31 @@ function NozzleForm({ station, initial, employees, onSaved, onClose }: {
             <option value="">— None —</option>
             {employees.filter((e) => e.is_active).map((e) => <option key={e.uid} value={e.uid}>{e.full_name}</option>)}
           </select></div>
+        <fieldset className="rounded-xl border border-[#E5E7EB] p-3 flex flex-col gap-3">
+          <legend className="px-1 text-[12px] font-semibold text-[#1C2536]">Meter calibration</legend>
+          <p className="text-[11px] text-[#637381] -mt-1">
+            Every reading from the pump&apos;s meters is multiplied by these values. Leave them at 1 for a
+            correctly calibrated device.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={labelCls}>Flow meter scale</label>
+              <input className={inputCls} type="number" step="any" min={0.000001} max={1000} value={form.flow_meter_scale} onChange={(e) => set("flow_meter_scale", e.target.value)} /></div>
+            <div><label className={labelCls}>Dispenser scale</label>
+              <input className={inputCls} type="number" step="any" min={0.000001} max={1000} value={form.dispenser_scale} onChange={(e) => set("dispenser_scale", e.target.value)} /></div>
+          </div>
+          <div className="rounded-lg bg-[#F4F6F8] p-3 flex flex-col gap-2">
+            <p className="text-[12px] font-medium text-[#1C2536]">Calibrate from a test pour</p>
+            <p className="text-[11px] text-[#637381]">Pour a known amount (e.g. a 1.5 L bottle), then enter what the app showed.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <input className={inputCls} type="number" step="any" min={0} placeholder="App showed (L)" value={pour.shown} onChange={(e) => setPour((p) => ({ ...p, shown: e.target.value }))} />
+              <input className={inputCls} type="number" step="any" min={0} placeholder="Actually poured (L)" value={pour.actual} onChange={(e) => setPour((p) => ({ ...p, actual: e.target.value }))} />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={ghostBtn} onClick={() => applyPour("flow_meter_scale")}>Apply to flow meter</button>
+              <button type="button" className={ghostBtn} onClick={() => applyPour("dispenser_scale")}>Apply to dispenser</button>
+            </div>
+          </div>
+        </fieldset>
         {initial && (
           <div><label className={labelCls}>Status</label>
             <select className={inputCls} value={form.status} onChange={(e) => set("status", e.target.value)}>
