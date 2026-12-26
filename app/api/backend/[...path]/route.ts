@@ -34,16 +34,18 @@ async function handle(
 
   try {
     const data = await apiProxy(
-      `${path.join("/")}${query}`,
+      `/${path.map(encodeURIComponent).join("/")}${query}`,
       session.accessToken,
       method,
       body
     );
     return NextResponse.json(data ?? {});
   } catch (err) {
+    // Keep the backend's status (401, 404, 409…) so the client can react to it.
+    const status = (err as { status?: number })?.status ?? 502;
     return NextResponse.json(
       { detail: err instanceof Error ? err.message : "Backend request failed" },
-      { status: 502 }
+      { status }
     );
   }
 }

@@ -50,7 +50,9 @@ async function apiFetch<T>(
     const detail = Array.isArray(body.detail)
       ? body.detail.map((d: { msg?: string }) => d.msg ?? "Invalid value").join("; ")
       : body.detail;
-    throw new Error(detail ?? `API error ${res.status}`);
+    const error = new Error(detail ?? `API error ${res.status}`) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
 
   // DELETE endpoints answer 204 with no body.
