@@ -92,6 +92,7 @@ export async function updateBlacklistAction(
 
 export async function saveRulesAction(payload: {
   discrepancy_threshold_percent: number;
+  discrepancy_tolerance_litres: number;
   flag_window_days: number;
   employee_flags_to_blacklist: number;
   station_flags_to_blacklist: number;
