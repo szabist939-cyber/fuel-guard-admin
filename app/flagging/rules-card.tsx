@@ -7,6 +7,7 @@ import type { FlaggingRules } from "@/lib/types";
 
 const NUMBER_FIELDS: Array<{ key: keyof FlaggingRules; label: string; suffix: string; hint: string }> = [
   { key: "discrepancy_threshold_percent", label: "Discrepancy threshold", suffix: "%",  hint: "Over report above this percentage flags the entity" },
+  { key: "discrepancy_tolerance_litres",  label: "Meter tolerance",     suffix: "L",  hint: "Differences up to this are measuring error, never fraud" },
   { key: "flag_window_days",              label: "Flag window",          suffix: "d",  hint: "Flags older than this stop counting" },
   { key: "employee_flags_to_blacklist",   label: "Attendant flags to blacklist", suffix: "", hint: "Active flags in the window that trigger blacklisting" },
   { key: "station_flags_to_blacklist",    label: "Station flags to blacklist",   suffix: "", hint: "Stations carry a slightly higher bar" },
@@ -35,6 +36,7 @@ export function RulesCard({ rules }: { rules: FlaggingRules }) {
     startTransition(async () => {
       const res = await saveRulesAction({
         discrepancy_threshold_percent: Number(draft.discrepancy_threshold_percent),
+        discrepancy_tolerance_litres: Number(draft.discrepancy_tolerance_litres ?? 0.05),
         flag_window_days: Number(draft.flag_window_days),
         employee_flags_to_blacklist: Number(draft.employee_flags_to_blacklist),
         station_flags_to_blacklist: Number(draft.station_flags_to_blacklist),
@@ -99,9 +101,9 @@ export function RulesCard({ rules }: { rules: FlaggingRules }) {
             <div className="relative">
               <input
                 type="number"
-                min={field.key === "discrepancy_threshold_percent" ? 0.5 : 1}
-                step={field.key === "discrepancy_threshold_percent" ? 0.5 : 1}
-                value={String(draft[field.key])}
+                min={field.key === "discrepancy_threshold_percent" ? 0.5 : field.key === "discrepancy_tolerance_litres" ? 0 : 1}
+                step={field.key === "discrepancy_threshold_percent" ? 0.5 : field.key === "discrepancy_tolerance_litres" ? 0.01 : 1}
+                value={String(draft[field.key] ?? (field.key === "discrepancy_tolerance_litres" ? 0.05 : ""))}
                 onChange={(e) => set(field.key, Number(e.target.value))}
                 className={`w-full border border-[#E5E7EB] rounded-lg pl-3 ${field.suffix ? "pr-9" : "pr-3"} py-2 bg-white text-[14px] text-[#1C2536] outline-none focus:ring-2 focus:ring-[#00B4A6] transition-shadow`}
               />
